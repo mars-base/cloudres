@@ -56,10 +56,17 @@ func fetchECSProfile(ctx context.Context, profile, region string) ([]core.Resour
 	var allResources []core.Resource
 	now := time.Now()
 
-	for offset := 0; ; offset += ecsPageSize {
+	// Paginate with --marker (last server ID of the previous page). The
+	// --offset parameter of ListServersDetails is a page number, not a record
+	// offset, so incrementing it by the page size skipped pages beyond the
+	// first and capped results at one page.
+	marker := ""
+	for {
 		args := []string{"ECS", "ListServersDetails", "--cli-output=json",
 			"--limit=" + fmt.Sprintf("%d", ecsPageSize),
-			"--offset=" + fmt.Sprintf("%d", offset),
+		}
+		if marker != "" {
+			args = append(args, "--marker="+marker)
 		}
 		if region != "" {
 			args = append(args, "--cli-region="+region)
@@ -92,6 +99,11 @@ func fetchECSProfile(ctx context.Context, profile, region string) ([]core.Resour
 		if len(resp.Servers) < ecsPageSize {
 			break
 		}
+		next := resp.Servers[len(resp.Servers)-1].ID
+		if next == marker || (resp.Count > 0 && len(allResources) >= resp.Count) {
+			break
+		}
+		marker = next
 	}
 
 	return allResources, nil
