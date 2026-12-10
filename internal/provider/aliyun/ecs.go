@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os/exec"
+	"slices"
 	"strings"
 	"time"
 
@@ -209,7 +210,7 @@ func runAliyun(ctx context.Context, args []string, profile string) ([]byte, erro
 	if configPathOverride != "" {
 		fullArgs = append(fullArgs, "--config-path", configPathOverride)
 	}
-	if regionOverride != "" {
+	if regionOverride != "" && !slices.Contains(args, "--region") {
 		fullArgs = append(fullArgs, "--region", regionOverride)
 	}
 	cmd := exec.CommandContext(ctx, "aliyun", fullArgs...)
