@@ -3,6 +3,7 @@ package core
 import (
 	"encoding/json"
 	"fmt"
+	"strings"
 )
 
 // ── Huawei Cloud Row (compact table columns) ──────────────────────────
@@ -23,6 +24,8 @@ func (r Resource) huaweiRow() []string {
 		return r.huaweiEVSRow()
 	case "eip":
 		return r.huaweiEIPRow()
+	case "elb":
+		return r.huaweiELBRow()
 	default:
 		return []string{r.ResourceID, r.ResourceName, r.Status, r.Region}
 	}
@@ -46,6 +49,8 @@ func (r Resource) huaweiDetail() [][2]string {
 		return r.huaweiEVSDetail()
 	case "eip":
 		return r.huaweiEIPDetail()
+	case "elb":
+		return r.huaweiELBDetail()
 	default:
 		return [][2]string{
 			{"ID", r.ResourceID},
@@ -274,7 +279,7 @@ func (r Resource) huaweiRDSDetail() [][2]string {
 			Type string `json:"type"`
 			Size int    `json:"size"`
 		} `json:"volume"`
-		Nodes   []struct {
+		Nodes []struct {
 			ID   string `json:"id"`
 			Name string `json:"name"`
 			Role string `json:"role"`
@@ -437,7 +442,7 @@ func (r Resource) huaweiEVSDetail() [][2]string {
 
 func (r Resource) huaweiEIPRow() []string {
 	var d struct {
-		Type     string `json:"type"`
+		Type      string `json:"type"`
 		Bandwidth struct {
 			Size       int    `json:"size"`
 			ChargeMode string `json:"charge_mode"`
@@ -499,6 +504,202 @@ func (r Resource) huaweiEIPDetail() [][2]string {
 		{"Description", d.Description},
 		{"Created", d.CreatedAt},
 	}
+}
+
+// ── ELB ────────────────────────────────────────────────────────────────
+
+type elbDisplayRule struct {
+	Type        string `json:"type"`
+	CompareType string `json:"compare_type"`
+	Key         string `json:"key"`
+	Value       string `json:"value"`
+	Invert      bool   `json:"invert"`
+}
+
+type elbDisplayPolicy struct {
+	Action         string           `json:"action"`
+	RedirectPoolID string           `json:"redirect_pool_id"`
+	RedirectURL    string           `json:"redirect_url"`
+	Rules          []elbDisplayRule `json:"rules"`
+}
+
+type elbDisplayCert struct {
+	ID              string   `json:"id"`
+	Name            string   `json:"name"`
+	Domain          string   `json:"domain"`
+	CommonName      string   `json:"common_name"`
+	ExpireTime      string   `json:"expire_time"`
+	Fingerprint     string   `json:"fingerprint"`
+	SubjectAltNames []string `json:"subject_alternative_names"`
+}
+
+type elbDisplayListener struct {
+	ID            string             `json:"id"`
+	Name          string             `json:"name"`
+	Protocol      string             `json:"protocol"`
+	ProtocolPort  int                `json:"protocol_port"`
+	DefaultPoolID string             `json:"default_pool_id"`
+	AdminStateUp  bool               `json:"admin_state_up"`
+	Description   string             `json:"description"`
+	Policies      []elbDisplayPolicy `json:"policies"`
+	Certificates  []elbDisplayCert   `json:"certificates"`
+}
+
+type elbDisplay struct {
+	VipAddress         string `json:"vip_address"`
+	VpcID              string `json:"vpc_id"`
+	Type               string `json:"type"`
+	ProvisioningStatus string `json:"provisioning_status"`
+	OperatingStatus    string `json:"operating_status"`
+	Description        string `json:"description"`
+	CreatedAt          string `json:"created_at"`
+	Eips               []struct {
+		EipAddress string `json:"eip_address"`
+	} `json:"eips"`
+	Listeners []elbDisplayListener `json:"listeners"`
+}
+
+// elbRuleText renders a forwarding rule the way it reads in the console,
+// e.g. "HOST_NAME EQUAL_TO d37-survey.leihuo.netease.com".
+func elbRuleText(r elbDisplayRule) string {
+	parts := []string{r.Type, r.CompareType}
+	if r.Key != "" {
+		parts = append(parts, r.Key)
+	}
+	parts = append(parts, r.Value)
+	if r.Invert {
+		parts = append(parts, "(invert)")
+	}
+	return strings.Join(parts, " ")
+}
+
+func (r Resource) huaweiELBRow() []string {
+	var d elbDisplay
+	_ = json.Unmarshal([]byte(r.RawJSON), &d)
+
+	eip := "-"
+	if len(d.Eips) > 0 {
+		eip = d.Eips[0].EipAddress
+	}
+
+	domains := elbDomains(d)
+	domainStr := "-"
+	if len(domains) > 0 {
+		domainStr = strings.Join(domains, ", ")
+	}
+
+	return []string{
+		r.ResourceID,
+		r.ResourceName,
+		r.Status,
+		d.VipAddress,
+		eip,
+		fmt.Sprintf("%d", len(d.Listeners)),
+		domainStr,
+	}
+}
+
+// elbDomains collects the HOST_NAME values across every listener policy, which
+// is what identifies the domains an LB serves.
+func elbDomains(d elbDisplay) []string {
+	var out []string
+	seen := make(map[string]bool)
+	for _, l := range d.Listeners {
+		for _, p := range l.Policies {
+			for _, rule := range p.Rules {
+				if rule.Type != "HOST_NAME" || rule.Value == "" || seen[rule.Value] {
+					continue
+				}
+				seen[rule.Value] = true
+				out = append(out, rule.Value)
+			}
+		}
+	}
+	return out
+}
+
+func (r Resource) huaweiELBDetail() [][2]string {
+	var d elbDisplay
+	_ = json.Unmarshal([]byte(r.RawJSON), &d)
+
+	eip := "-"
+	if len(d.Eips) > 0 {
+		eip = d.Eips[0].EipAddress
+	}
+
+	lbType := d.Type
+	if lbType == "" {
+		lbType = "-"
+	}
+
+	pairs := [][2]string{
+		{"ID", r.ResourceID},
+		{"Name", r.ResourceName},
+		{"Status", r.Status},
+		{"Region", r.Region},
+		{"Provisioning", d.ProvisioningStatus},
+		{"Operating", d.OperatingStatus},
+		{"Type", lbType},
+		{"VIP", d.VipAddress},
+		{"EIP", eip},
+		{"VPC", orDash(d.VpcID)},
+		{"Description", orDash(d.Description)},
+		{"Created", orDash(d.CreatedAt)},
+	}
+
+	for i, l := range d.Listeners {
+		prefix := fmt.Sprintf("L%d", i+1)
+		pairs = append(pairs,
+			[2]string{prefix + " Listener", fmt.Sprintf("%s %s:%d", l.Name, l.Protocol, l.ProtocolPort)},
+			[2]string{prefix + " Pool", orDash(l.DefaultPoolID)},
+			[2]string{prefix + " AdminState", fmt.Sprintf("%t", l.AdminStateUp)},
+		)
+
+		for j, p := range l.Policies {
+			target := p.RedirectPoolID
+			if target == "" {
+				target = p.RedirectURL
+			}
+			pairs = append(pairs, [2]string{
+				fmt.Sprintf("%s Policy-%d", prefix, j+1),
+				fmt.Sprintf("%s → %s", p.Action, orDash(target)),
+			})
+			for k, rule := range p.Rules {
+				pairs = append(pairs, [2]string{
+					fmt.Sprintf("%s Policy-%d Rule-%d", prefix, j+1, k+1),
+					elbRuleText(rule),
+				})
+			}
+		}
+
+		for k, c := range l.Certificates {
+			certLine := fmt.Sprintf("%s (%s) expires %s", orDash(c.Name), orDash(c.CommonName), orDash(c.ExpireTime))
+			pairs = append(pairs, [2]string{
+				fmt.Sprintf("%s Cert-%d", prefix, k+1),
+				certLine,
+			})
+			if len(c.SubjectAltNames) > 0 {
+				pairs = append(pairs, [2]string{
+					fmt.Sprintf("%s Cert-%d SANs", prefix, k+1),
+					strings.Join(c.SubjectAltNames, ", "),
+				})
+			}
+			pairs = append(pairs, [2]string{
+				fmt.Sprintf("%s Cert-%d ID", prefix, k+1),
+				c.ID,
+			})
+		}
+	}
+
+	return pairs
+}
+
+// orDash returns "-" for empty values so detail rows stay aligned.
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
 }
 
 // parseInt parses a decimal string to int.

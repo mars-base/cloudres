@@ -63,6 +63,8 @@ func Columns(provider, resourceType string) []string {
 		return []string{"ID", "Name", "Status", "Size(GB)", "Type", "Attached"}
 	case provider == "huawei" && resourceType == "eip":
 		return []string{"IP", "Status", "Type", "Bandwidth", "Instance"}
+	case provider == "huawei" && resourceType == "elb":
+		return []string{"ID", "Name", "Status", "VIP", "EIP", "Listeners", "Domains"}
 	}
 	switch resourceType {
 	case "ecs":

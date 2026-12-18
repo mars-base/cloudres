@@ -19,7 +19,7 @@ func NewDetector() *Detector {
 func (d *Detector) Name() string { return "huawei" }
 
 func (d *Detector) ResourceTypes() []string {
-	return []string{"ecs", "vpc", "subnet", "rds", "dcs", "evs", "eip"}
+	return []string{"ecs", "vpc", "subnet", "rds", "dcs", "evs", "eip", "elb"}
 }
 
 func (d *Detector) Fetchers() []core.ResourceFetcher {
@@ -31,6 +31,7 @@ func (d *Detector) Fetchers() []core.ResourceFetcher {
 		&DCSFetcher{},
 		&EVSFetcher{},
 		&EIPFetcher{},
+		&ELBFetcher{},
 	}
 }
 

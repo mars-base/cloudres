@@ -68,6 +68,7 @@ an interactive terminal UI for browsing resources across regions.
 | `dcs` | 分布式缓存服务 (DCS/Redis) | Engine, capacity, max/used memory, IP, port, VPC, zone |
 | `evs` | 云硬盘 (EVS) | Size, type, bootable, encrypted, attachments |
 | `eip` | 弹性公网IP (EIP) | Public IP, type, bandwidth, private IP, bound instance |
+| `elb` | 弹性负载均衡 (ELB) | VIP, EIP, VPC, listeners (protocol/port/pool), L7 policies and forwarding rules, certificate metadata (name, CN, SANs, expiry, ID) |
 
 ## Prerequisites
 
@@ -195,6 +196,7 @@ cloudres aliyun prom --profile blz-p-ntes-web --sync
 cloudres huawei ecs --sync
 cloudres huawei eip
 cloudres huawei dcs --profile myproject --sync
+cloudres huawei elb --profile myproject
 ```
 
 ### Use an alternate CLI config file
