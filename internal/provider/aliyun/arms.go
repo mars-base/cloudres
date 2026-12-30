@@ -105,6 +105,7 @@ func (f *ARMSContactGroupFetcher) Fetch(ctx context.Context, p *core.Provider) (
 		args := []string{"arms", "DescribeContactGroups",
 			"--Page", fmt.Sprintf("%d", page),
 			"--Size", fmt.Sprintf("%d", armsPageSize),
+			"--IsDetail", "true",
 		}
 
 		out, err := runAliyun(ctx, args, p.ActiveProfile)
@@ -115,9 +116,16 @@ func (f *ARMSContactGroupFetcher) Fetch(ctx context.Context, p *core.Provider) (
 		var resp struct {
 			PageBean struct {
 				AlertContactGroups []struct {
-					ContactGroupID   int    `json:"ContactGroupId"`
-					ContactGroupName string `json:"ContactGroupName"`
-					ArmsContactGroupID int  `json:"ArmsContactGroupId"`
+					ContactGroupID     int    `json:"ContactGroupId"`
+					ContactGroupName   string `json:"ContactGroupName"`
+					ArmsContactGroupID int    `json:"ArmsContactGroupId"`
+					Contacts           []struct {
+						ContactID     int    `json:"ContactId"`
+						ContactName   string `json:"ContactName"`
+						Email         string `json:"Email"`
+						Phone         string `json:"Phone"`
+						ArmsContactID int    `json:"ArmsContactId"`
+					} `json:"Contacts"`
 				} `json:"AlertContactGroups"`
 				Page  int `json:"Page"`
 				Size  int `json:"Size"`

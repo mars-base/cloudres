@@ -100,7 +100,7 @@ func Columns(provider, resourceType string) []string {
 	case "arms-ct":
 		return []string{"ID", "Name", "Email", "Phone", "EmailStatus", "PhoneStatus"}
 	case "arms-cg":
-		return []string{"ID", "Name", "Status"}
+		return []string{"ID", "Name", "Status", "Contacts", "Members"}
 	case "arms-alert":
 		return []string{"Name", "Status", "Region", "Level", "Type", "Ways", "Created"}
 	case "cas":

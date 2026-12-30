@@ -1015,21 +1015,72 @@ func (r Resource) armsContactDetail() [][2]string {
 
 // ARMS Alert Contact Group
 func (r Resource) armsContactGroupRow() []string {
-	return []string{r.ResourceID, r.ResourceName, r.Status}
+	var d armsContactGroupData
+	_ = json.Unmarshal([]byte(r.RawJSON), &d)
+
+	names := make([]string, 0, len(d.Contacts))
+	for _, c := range d.Contacts {
+		if c.ContactName != "" {
+			names = append(names, c.ContactName)
+		}
+	}
+	contacts := "-"
+	if len(names) > 0 {
+		contacts = strings.Join(names, ", ")
+	}
+
+	return []string{r.ResourceID, r.ResourceName, r.Status, itoa(len(d.Contacts)), contacts}
+}
+
+type armsContactGroupContact struct {
+	ContactID     int    `json:"ContactId"`
+	ContactName   string `json:"ContactName"`
+	Email         string `json:"Email"`
+	Phone         string `json:"Phone"`
+	ArmsContactID int    `json:"ArmsContactId"`
+}
+
+type armsContactGroupData struct {
+	ContactGroupName   string                    `json:"ContactGroupName"`
+	ArmsContactGroupID int                       `json:"ArmsContactGroupId"`
+	Contacts           []armsContactGroupContact `json:"Contacts"`
 }
 
 func (r Resource) armsContactGroupDetail() [][2]string {
-	var d struct {
-		ContactGroupName   string `json:"ContactGroupName"`
-		ArmsContactGroupID int    `json:"ArmsContactGroupId"`
-	}
+	var d armsContactGroupData
 	_ = json.Unmarshal([]byte(r.RawJSON), &d)
-	return [][2]string{
+
+	pairs := [][2]string{
 		{"ID", r.ResourceID},
 		{"Name", r.ResourceName},
 		{"ArmsContactGroupID", itoa(d.ArmsContactGroupID)},
 		{"Status", r.Status},
+		{"Contacts", itoa(len(d.Contacts))},
 	}
+	for i, c := range d.Contacts {
+		pairs = append(pairs, [2]string{
+			fmt.Sprintf("Contact-%d", i+1),
+			armsContactLine(c),
+		})
+	}
+	return pairs
+}
+
+// armsContactLine renders one group member as "name <email> phone", omitting
+// the parts the API leaves empty (contacts often have no phone number).
+func armsContactLine(c armsContactGroupContact) string {
+	name := c.ContactName
+	if name == "" {
+		name = "-"
+	}
+	line := name
+	if c.Email != "" {
+		line += " <" + c.Email + ">"
+	}
+	if c.Phone != "" {
+		line += " " + c.Phone
+	}
+	return line
 }
 
 // ARMS Alert Rules

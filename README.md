@@ -47,7 +47,7 @@ an interactive terminal UI for browsing resources across regions.
 | `cms-cg` | CloudMonitor Contact Group | Members, subscription, weekly report |
 | `cms-alert` | CloudMonitor Alert Rule | Namespace, metric, thresholds (Critical/Warn/Info), instances, contact groups |
 | `arms-ct` | ARMS Alert Contact | Name, email, phone, verification status |
-| `arms-cg` | ARMS Contact Group | Name, contacts, status |
+| `arms-cg` | ARMS Contact Group | Name, status, member count, members (name, email, phone) |
 | `arms-alert` | ARMS Alert Rule | Name, status, region, level, type, notification ways |
 | `cas` | Certificate (SSL/TLS) | Domain, issuer, expiration date, status, certificate ID |
 | `ack` | Container Service (ACK) | Cluster ID, name, state, version, node count, region |
